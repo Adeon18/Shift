@@ -30,6 +30,12 @@ namespace Shift::DX12 {
         void Fill(T* data, uint64_t size, uint64_t offset) { SRHI_NOT_IMPLEMENTED(); }
 
         ~Buffer();
+    private:
+        const Device* m_device;
+
+        ComPtr<ID3D12Resource> m_resource;
+
+        bool m_valid = false;
     };
 
     ASSERT_INTERFACE(IBuffer, Buffer);

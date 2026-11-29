@@ -15,10 +15,15 @@ namespace Shift {
         RHI::UniquePtr<DX12::Device> device;
         RHI::UniquePtr<DX12::Swapchain> swapchain;
 
-        bool InitBackend(const NativeWindow& window, uint32_t width, uint32_t height, const RHIAppInfo& appInfo, const RHIBindlessCapacity& bindless, const RHIRequiredFeatures& requiredFeatures) { SRHI_NOT_IMPLEMENTED(); }
+        bool InitBackend(const NativeWindow& window, uint32_t width, uint32_t height, const RHIAppInfo& appInfo, const RHIBindlessCapacity& bindless, const RHIRequiredFeatures& requiredFeatures) {
+            device = RHI::CreateUnique<DX12::Device>();
+            return true;
+        }
         bool RecreateSwapchain(uint32_t width, uint32_t height) { SRHI_NOT_IMPLEMENTED(); }
         void DestroySwapchain() { SRHI_NOT_IMPLEMENTED(); }
-        void DestroyBackend() { SRHI_NOT_IMPLEMENTED(); }
+        void DestroyBackend() {
+            device.reset();
+        }
         void CancelPendingAcquires(const DX12::Texture* texture) { SRHI_NOT_IMPLEMENTED(); }
     };
 } // Shift

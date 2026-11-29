@@ -1,7 +1,21 @@
 #include "DX12Buffer.hpp"
 
 namespace Shift::DX12 {
-    Buffer::Buffer(const Device* device, const BufferDescriptor& desc) { SRHI_NOT_IMPLEMENTED(); }
+
+    D3D12_HEAP_TYPE BufferTypeToHeapType(EBufferType type) {
+        switch (type) {
+            case EBufferType::Index:
+            case EBufferType::Vertex:
+            case EBufferType::Storage:
+        }
+    }
+
+    Buffer::Buffer(const Device* device, const BufferDescriptor& desc): m_device{device} {
+
+
+
+        m_resource = m_device->CreateCommittedResource();
+    }
 
     bool Buffer::IsValid() const { SRHI_NOT_IMPLEMENTED(); }
     uint64_t Buffer::GetSize() const { SRHI_NOT_IMPLEMENTED(); }

@@ -14,7 +14,10 @@ file(GLOB_RECURSE SHIFT_RHI_VULKAN_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/Vulkan/*.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/../../Utility/Vulkan/*.cpp
 )
-file(GLOB_RECURSE SHIFT_RHI_DX12_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/DX12/*.cpp)
+file(GLOB_RECURSE SHIFT_RHI_DX12_SOURCES
+        ${CMAKE_CURRENT_SOURCE_DIR}/DX12/*.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/Vendor/D3D12MA/*.cpp
+)
 file(GLOB SHIFT_RHI_RUNNER_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/Runner/*.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Samples/*.cpp
@@ -36,7 +39,9 @@ add_library(shift_rhi STATIC ${SHIFT_RHI_SOURCES})
 target_compile_features(shift_rhi PUBLIC cxx_std_20)
 target_compile_definitions(shift_rhi PUBLIC SHIFT_VALIDATION=1)
 if (SHIFT_RHI_BACKEND STREQUAL "DX12")
-    target_compile_definitions(shift_rhi PUBLIC SHIFT_DX12_BACKEND)
+    # d3d12.h pulls windows.h into everywhere, so its min/max macros must be stopped
+    target_compile_definitions(shift_rhi PUBLIC SHIFT_DX12_BACKEND NOMINMAX WIN32_LEAN_AND_MEAN)
+    target_include_directories(shift_rhi PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Vendor/D3D12MA)
     target_link_libraries(shift_rhi PUBLIC d3d12 dxgi dxguid)
 else()
     target_compile_definitions(
