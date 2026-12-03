@@ -33,7 +33,10 @@ namespace Shift::DX12 {
     private:
         const Device* m_device;
 
-        ComPtr<ID3D12Resource> m_resource;
+        ComPtr<D3D12MA::Allocation> m_allocation;
+        BufferDescriptor m_descriptor;
+        BufferSyncState m_syncState;
+        void* m_mapped;
 
         bool m_valid = false;
     };

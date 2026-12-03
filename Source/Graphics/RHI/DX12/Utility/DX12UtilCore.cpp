@@ -28,4 +28,11 @@ namespace Shift::DX12::Util {
         }
         return {};
     }
+
+    std::wstring DXStrToWide(std::string_view text) {
+        const int size = static_cast<int>(text.size());
+        std::wstring wide(MultiByteToWideChar(CP_UTF8, 0, text.data(), size, nullptr, 0), L'\0');
+        MultiByteToWideChar(CP_UTF8, 0, text.data(), size, wide.data(), static_cast<int>(wide.size()));
+        return wide;
+  }
 } // Shift::DX12::Util

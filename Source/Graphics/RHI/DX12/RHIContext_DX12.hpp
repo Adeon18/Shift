@@ -3,7 +3,24 @@
 
 namespace Shift {
     template<>
-    inline bool RHIContext<RHI::DX12>::Init(RHILocal<RHI::DX12>* local, EContextType type, bool secondary) { SRHI_NOT_IMPLEMENTED(); }
+    //! TODO [ARCHITECTURE]: API AGNOSTIC SOMEHOW???
+    inline bool RHIContext<RHI::DX12>::Init(RHILocal<RHI::DX12>* local, EContextType type, bool secondary) {
+        m_local = local;
+        m_type = type;
+        m_isSecondary = secondary; //! This is bullshit for dx TODO
+
+        m_cmdPool = RHI::CreateUnique<CommandPool>(m_local->device.get(), GetQueueType(m_type));
+
+        SRHI_CHECK_CRITICAL(m_cmdPool->IsValid(), "Failed to initialize command pool");
+
+        m_cmdBuffer = RHI::CreateUnique<CommandBuffer>(m_local->device.get(), *m_cmdPool);
+        SRHI_CHECK_CRITICAL(m_cmdBuffer->IsValid(), "Failed to init command buffer!");
+
+        m_tracker = RHI::CreateUnique<ResourceStateTracker<RHI::DX12>>();
+        m_encoder = RHIEncoder<RHI::DX12>{m_cmdBuffer.get(), m_tracker.get()};
+
+        return true;
+    }
 
     template<>
     inline bool RHIContext<RHI::DX12>::SubmitToQueue(std::span<TimelineSemaphore*> waitSems, std::span<uint64_t> waitVals,

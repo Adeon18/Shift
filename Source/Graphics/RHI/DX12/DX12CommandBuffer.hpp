@@ -12,20 +12,28 @@
 #include "../Common/RenderPass.hpp"
 
 namespace Shift::DX12 {
+    class CommandBuffer;
     class CommandPool {
+        friend CommandBuffer;
     public:
         CommandPool(const Device* device, EPoolQueueType type);
 
         void Reset() const;
         [[nodiscard]] EPoolQueueType GetType() const;
+        [[nodiscard]] bool IsValid() const { return m_allocator != nullptr; }
 
         ~CommandPool();
+    private:
+        const Device* m_device;
+        ComPtr<ID3D12CommandAllocator> m_allocator;
+        EPoolQueueType m_type;
     };
 
     ASSERT_INTERFACE(ICommandPool, CommandPool);
 
     class CommandBuffer {
     public:
+        CommandBuffer(const Device* device, const CommandPool& pool);
         [[nodiscard]] bool IsValid() const;
 
         [[nodiscard]] bool Begin();
@@ -89,6 +97,14 @@ namespace Shift::DX12 {
         void SetScissor(Rect2D scissor) const;
 
         ~CommandBuffer();
+    private:
+        const Device* m_device = nullptr;
+        ID3D12CommandAllocator* m_pool = nullptr;
+        EPoolQueueType m_poolType = EPoolQueueType::Graphics;
+        mutable std::string m_name = "";
+
+        //! 7 cuz enhanced barriers
+        ComPtr<ID3D12GraphicsCommandList7> m_commandList = nullptr;
     };
 
     ASSERT_INTERFACE(ICommandBuffer, CommandBuffer);

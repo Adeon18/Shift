@@ -2,22 +2,66 @@
 
 #include "../Common/NotImplemented.hpp"
 
-namespace Shift::DX12 {
-    CommandPool::CommandPool(const Device* device, EPoolQueueType type) { SRHI_NOT_IMPLEMENTED(); }
+#include "Utility/DX12UtilCore.hpp"
 
-    void CommandPool::Reset() const { SRHI_NOT_IMPLEMENTED(); }
-    EPoolQueueType CommandPool::GetType() const { SRHI_NOT_IMPLEMENTED(); }
+namespace Shift::DX12 {
+    D3D12_COMMAND_LIST_TYPE DX12ToShiftCommandListType(EPoolQueueType type) {
+        switch (type) {
+            case EPoolQueueType::Compute:
+                return D3D12_COMMAND_LIST_TYPE_COMPUTE;
+            case EPoolQueueType::Graphics:
+                return D3D12_COMMAND_LIST_TYPE_DIRECT;
+            default:
+                return D3D12_COMMAND_LIST_TYPE_COPY;
+        }
+    }
+    CommandPool::CommandPool(const Device* device, EPoolQueueType type): m_device{device}, m_type{type} {
+        //! TODO: fail check?
+        m_allocator = m_device->CreateCommandAllocator(DX12ToShiftCommandListType(m_type));
+    }
+
+    void CommandPool::Reset() const { m_allocator->Reset(); }
+    EPoolQueueType CommandPool::GetType() const { return m_type; }
 
     CommandPool::~CommandPool() = default;
 
-    bool CommandBuffer::IsValid() const { SRHI_NOT_IMPLEMENTED(); }
+    CommandBuffer::CommandBuffer(const Device *device, const CommandPool &pool): m_device{device}, m_pool{pool.m_allocator.Get()},  m_poolType{pool.GetType()} {
+        //! Flags do not exist yet lol so this could have been rolled into device
+        m_commandList = m_device->CreateCommandList(DX12ToShiftCommandListType(m_poolType), D3D12_COMMAND_LIST_FLAG_NONE);
+    }
 
-    bool CommandBuffer::Begin() { SRHI_NOT_IMPLEMENTED(); }
+    bool CommandBuffer::IsValid() const { return m_commandList != nullptr; }
+
+    bool CommandBuffer::Begin() {
+        if (FAILED(m_commandList->Reset(m_pool, nullptr))) {
+            SRHI_LOG(Error, "Failed to begin command buffer \"{}\"", m_name);
+            return false;
+        }
+        return true;
+    }
+    //! TODO: What the fuck do I do with this Vulkan shit now
     bool CommandBuffer::BeginSecondary(const SecondaryBufferBeginPayload& payload) { SRHI_NOT_IMPLEMENTED(); }
-    bool CommandBuffer::End() const { SRHI_NOT_IMPLEMENTED(); }
-    void CommandBuffer::Reset() { SRHI_NOT_IMPLEMENTED(); }
 
-    void CommandBuffer::SetDebugName(const char* name) const { SRHI_NOT_IMPLEMENTED(); }
+    bool CommandBuffer::End() const {
+        if (FAILED(m_commandList->Close())) {
+            SRHI_LOG(Error, "Failed to close command buffer \"{}\"", m_name);
+            return false;
+        }
+        return true;
+    }
+
+    void CommandBuffer::Reset() {
+        Begin();
+        //! TODO: Cpu stat clears
+    }
+
+    void CommandBuffer::SetDebugName(const char* name) const {
+        if (FAILED(m_commandList->SetName(Util::DXStrToWide(name).c_str()))) {
+            SRHI_LOG(Error, "Failed to set the command buffer name!");
+            return;
+        }
+        m_name = name;
+    }
 
     void CommandBuffer::PushDebugGroup(const char* label, const DebugLabelColor& color, bool timed) { SRHI_NOT_IMPLEMENTED(); }
     void CommandBuffer::PopDebugGroup() { SRHI_NOT_IMPLEMENTED(); }
@@ -36,7 +80,7 @@ namespace Shift::DX12 {
         EResourceLayout oldLayout, EResourceLayout newLayout,
         const TextureSubresourceRange& range) const { SRHI_NOT_IMPLEMENTED(); }
 
-    EPoolQueueType CommandBuffer::GetPoolType() const { SRHI_NOT_IMPLEMENTED(); }
+    EPoolQueueType CommandBuffer::GetPoolType() const { return m_poolType; }
 
     void CommandBuffer::ExecuteSecondaryBuffers(std::span<CommandBuffer*> secondaryBuffs) const { SRHI_NOT_IMPLEMENTED(); }
 

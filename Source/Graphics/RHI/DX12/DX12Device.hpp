@@ -2,6 +2,8 @@
 #define SHIFT_DX12DEVICE_HPP
 
 #include "DX12Include.hpp"
+#include "../Common/Capabilities.hpp"
+#include "Graphics/RHI/Common/Log.hpp"
 
 namespace Shift::DX12 {
     class Device {
@@ -13,13 +15,16 @@ namespace Shift::DX12 {
         ComPtr<ID3D12DescriptorHeap> CreateDescriptorHeap(const D3D12_DESCRIPTOR_HEAP_DESC &heapDesc) const;
         ComPtr<ID3D12CommandAllocator> CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE type) const;
         //! I use the CreateCommandList1 as it is cleaner
-        ComPtr<ID3D12CommandList> CreateCommandList(D3D12_COMMAND_LIST_TYPE type, D3D12_COMMAND_LIST_FLAGS flags) const;
+        ComPtr<ID3D12GraphicsCommandList7> CreateCommandList(D3D12_COMMAND_LIST_TYPE type, D3D12_COMMAND_LIST_FLAGS flags) const;
         ComPtr<ID3D12Fence> CreateFence(uint32_t initValue, D3D12_FENCE_FLAGS flags) const;
+
+        [[nodiscard]] const RHICapabilities& GetCapabilities() const {return m_caps;}
     private:
         ComPtr<IDXGIFactory6> m_factory;
         ComPtr<IDXGIAdapter3> m_hwAdapter;
         ComPtr<ID3D12Device10> m_device;
         ComPtr<D3D12MA::Allocator> m_allocator;
+        RHICapabilities m_caps;
 
         bool m_valid = false;
     };

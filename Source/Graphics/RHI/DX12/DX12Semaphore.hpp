@@ -17,6 +17,13 @@ namespace Shift::DX12 {
         void Wait(uint64_t value);
 
         ~TimelineSemaphore();
+    private:
+        const Device* m_device;
+        //! This is used for both CPU and GPU in DX12 but shift will treat it as a GPU semaphore for user, and as a CPU
+        //! fence on private Dx12 logic
+        ComPtr<ID3D12Fence> m_fence = nullptr;
+        // HANDLE m_fenceEvent;
+        bool m_valid = false;
     };
 
     ASSERT_INTERFACE(ITimelineSemaphore, TimelineSemaphore);

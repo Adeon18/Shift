@@ -20,7 +20,9 @@ namespace Shift {
             return true;
         }
         bool RecreateSwapchain(uint32_t width, uint32_t height) { SRHI_NOT_IMPLEMENTED(); }
-        void DestroySwapchain() { SRHI_NOT_IMPLEMENTED(); }
+        void DestroySwapchain() {
+            swapchain.reset();
+        }
         void DestroyBackend() {
             device.reset();
         }

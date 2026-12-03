@@ -4,7 +4,6 @@
 #include "DX12Device.hpp"
 #include "Utility/DX12UtilCore.hpp"
 
-#include "Graphics/RHI/Common/Log.hpp"
 
 namespace Shift::DX12 {
     Device::Device() {
@@ -42,6 +41,26 @@ namespace Shift::DX12 {
             SRHI_LOG(Critical, "Failed to create D3D12MAAllocator!");
             return;
         }
+
+        RHILimits& limits = m_caps.limits;
+        limits.maxTextureDimension1D        = D3D12_REQ_TEXTURE1D_U_DIMENSION;              // 16384
+        limits.maxTextureDimension2D        = D3D12_REQ_TEXTURE2D_U_OR_V_DIMENSION;         // 16384
+        limits.maxTextureDimension3D        = D3D12_REQ_TEXTURE3D_U_V_OR_W_DIMENSION;       // 2048
+        limits.maxTextureArrayLayers        = D3D12_REQ_TEXTURE2D_ARRAY_AXIS_DIMENSION;     // 2048
+        limits.maxVertexAttributes          = D3D12_IA_VERTEX_INPUT_STRUCTURE_ELEMENT_COUNT; // 32
+        limits.maxPushConstantsSize         = D3D12_MAX_ROOT_COST * sizeof(uint32_t);       // 256, the whole root signature
+        limits.textureCopyRowPitchAlignment = D3D12_TEXTURE_DATA_PITCH_ALIGNMENT;           // 256
+        limits.maxSamplerAnisotropy         = D3D12_MAX_MAXANISOTROPY;                      // 16
+        limits.maxColorAttachments          = D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT;       // 8
+        for (uint32_t& count : limits.maxComputeWorkGroupCount) {
+          count = D3D12_CS_DISPATCH_MAX_THREAD_GROUPS_PER_DIMENSION;                      // 65535
+        }
+        limits.maxComputeWorkGroupSize[0]   = D3D12_CS_THREAD_GROUP_MAX_X;                  // 1024
+        limits.maxComputeWorkGroupSize[1]   = D3D12_CS_THREAD_GROUP_MAX_Y;                  // 1024
+        limits.maxComputeWorkGroupSize[2]   = D3D12_CS_THREAD_GROUP_MAX_Z;                  // 64
+        limits.maxComputeSharedMemorySize   = D3D12_CS_TGSM_REGISTER_COUNT * sizeof(uint32_t); // 32768
+        //! All is included - root CBVs/desc tables, etc, so I put it at 128 of the max 256 bytes.
+        limits.maxPushConstantsSize = 128;
 
         m_valid = true;
     }
@@ -86,8 +105,8 @@ namespace Shift::DX12 {
         return alloc;
     }
 
-    ComPtr<ID3D12CommandList> Device::CreateCommandList(D3D12_COMMAND_LIST_TYPE type, D3D12_COMMAND_LIST_FLAGS flags) const {
-        ComPtr<ID3D12CommandList> list;
+    ComPtr<ID3D12GraphicsCommandList7> Device::CreateCommandList(D3D12_COMMAND_LIST_TYPE type, D3D12_COMMAND_LIST_FLAGS flags) const {
+        ComPtr<ID3D12GraphicsCommandList7> list;
         if (FAILED(m_device->CreateCommandList1(0, type, flags, IID_PPV_ARGS(&list)))) {
             SRHI_LOG(Error, "Failed to create D3D12CommandList!");
             return {};

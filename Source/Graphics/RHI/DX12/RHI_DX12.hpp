@@ -6,7 +6,9 @@ namespace Shift {
     inline void RenderHardwareInterface<RHI::DX12>::WaitForGPU() { SRHI_NOT_IMPLEMENTED(); }
 
     template<>
-    inline const RHICapabilities& RenderHardwareInterface<RHI::DX12>::GetCapabilities() const { SRHI_NOT_IMPLEMENTED(); }
+    inline const RHICapabilities& RenderHardwareInterface<RHI::DX12>::GetCapabilities() const {
+        return m_local.device->GetCapabilities();
+    }
 
     template<>
     inline Pipeline* RenderHardwareInterface<RHI::DX12>::HandleCreator::CreatePipeline(const PipelineDescriptor& desc,
