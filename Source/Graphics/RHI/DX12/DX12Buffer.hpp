@@ -9,12 +9,14 @@
 
 namespace Shift::DX12 {
     class Buffer {
+        friend CommandBuffer;
     public:
         Buffer(const Device* device, const BufferDescriptor& desc);
 
         [[nodiscard]] bool IsValid() const;
         [[nodiscard]] uint64_t GetSize() const;
         [[nodiscard]] const char* GetName() const;
+        [[nodiscard]] EBufferType GetType() const { return m_descriptor.type; }
         [[nodiscard]] bool IsShaderAddressable() const;
         [[nodiscard]] uint64_t GetShaderRef(uint64_t byteOffset = 0) const;
 
@@ -31,6 +33,8 @@ namespace Shift::DX12 {
 
         ~Buffer();
     private:
+        [[nodiscard]] ID3D12Resource* DX_GetResource() const { return m_allocation->GetResource(); }
+
         const Device* m_device;
 
         ComPtr<D3D12MA::Allocation> m_allocation;

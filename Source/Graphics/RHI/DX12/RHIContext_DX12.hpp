@@ -24,7 +24,11 @@ namespace Shift {
 
     template<>
     inline bool RHIContext<RHI::DX12>::SubmitToQueue(std::span<TimelineSemaphore*> waitSems, std::span<uint64_t> waitVals,
-        std::span<TimelineSemaphore*> sigSems, std::span<uint64_t> sigVals, const FrameImage* presentImage) { SRHI_NOT_IMPLEMENTED(); }
+                std::span<TimelineSemaphore*> sigSems, std::span<uint64_t> sigVals, const FrameImage* presentImage)
+    {
+        //! TODO: No queue handoffs for dx12 bug I assume I would still need to do some stuff?
+        return m_cmdBuffer->Submit(waitSems, waitVals, sigSems, sigVals);
+    }
 
     template<>
     inline void RHIContext<RHI::DX12>::FlushPendingAcquires() { SRHI_NOT_IMPLEMENTED(); }

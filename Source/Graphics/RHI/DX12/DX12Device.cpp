@@ -4,8 +4,22 @@
 #include "DX12Device.hpp"
 #include "Utility/DX12UtilCore.hpp"
 
+#include <format>
+
 
 namespace Shift::DX12 {
+    namespace {
+        void CALLBACK DebugMessageCallback(D3D12_MESSAGE_CATEGORY, D3D12_MESSAGE_SEVERITY severity, D3D12_MESSAGE_ID id, LPCSTR description, void*) {
+            EValidationSeverity shiftSeverity = EValidationSeverity::Info;
+            if (severity <= D3D12_MESSAGE_SEVERITY_ERROR) {
+                shiftSeverity = EValidationSeverity::Error;
+            } else if (severity == D3D12_MESSAGE_SEVERITY_WARNING) {
+                shiftSeverity = EValidationSeverity::Warning;
+            }
+            ReportValidationMessage(shiftSeverity, std::format("[#{}] {}", static_cast<int>(id), description));
+        }
+    }
+
     Device::Device() {
         uint32_t dxgiFactoryFlags = 0;
 
@@ -33,12 +47,39 @@ namespace Shift::DX12 {
             return;
         }
 
+        //! Without this the debug layer only writes to the debugger's output window
+        ComPtr<ID3D12InfoQueue1> infoQueue;
+        if (debugController && SUCCEEDED(m_device.As(&infoQueue))) {
+            DWORD cookie = 0;
+            if (FAILED(infoQueue->RegisterMessageCallback(DebugMessageCallback, D3D12_MESSAGE_CALLBACK_FLAG_NONE, nullptr, &cookie))) {
+                SRHI_LOG(Warning, "Failed to register the D3D12 debug message callback");
+            }
+        }
+
         D3D12MA::ALLOCATOR_DESC allocatorDesc = {};
         allocatorDesc.pDevice = m_device.Get();
         allocatorDesc.pAdapter = m_hwAdapter.Get();
         allocatorDesc.Flags = D3D12MA_RECOMMENDED_ALLOCATOR_FLAGS;
         if (FAILED(D3D12MA::CreateAllocator(&allocatorDesc, &m_allocator))) {
             SRHI_LOG(Critical, "Failed to create D3D12MAAllocator!");
+            return;
+        }
+
+        D3D12_COMMAND_QUEUE_DESC qDesc{};
+        qDesc.Flags = D3D12_COMMAND_QUEUE_FLAG_NONE;
+        qDesc.Type = D3D12_COMMAND_LIST_TYPE_DIRECT;
+        if (FAILED(m_device->CreateCommandQueue(&qDesc, IID_PPV_ARGS(&m_graphicsQueue)))) {
+            SRHI_LOG(Critical, "Failed to create direct D3D12CommandQueue!");
+            return;
+        }
+        qDesc.Type = D3D12_COMMAND_LIST_TYPE_COMPUTE;
+        if (FAILED(m_device->CreateCommandQueue(&qDesc, IID_PPV_ARGS(&m_computeQueue)))) {
+            SRHI_LOG(Critical, "Failed to create compute D3D12CommandQueue!");
+            return;
+        }
+        qDesc.Type = D3D12_COMMAND_LIST_TYPE_COPY;
+        if (FAILED(m_device->CreateCommandQueue(&qDesc, IID_PPV_ARGS(&m_copyQueue)))) {
+            SRHI_LOG(Critical, "Failed to create copy D3D12CommandQueue!");
             return;
         }
 
@@ -62,10 +103,15 @@ namespace Shift::DX12 {
         //! All is included - root CBVs/desc tables, etc, so I put it at 128 of the max 256 bytes.
         limits.maxPushConstantsSize = 128;
 
+        m_rtvHeap = DX12DescriptorHeap{ this, D3D12_DESCRIPTOR_HEAP_TYPE_RTV, MAX_RTV_DESCRIPTORS};
+        m_dsvHeap = DX12DescriptorHeap{ this, D3D12_DESCRIPTOR_HEAP_TYPE_DSV, MAX_DSV_DESCRIPTORS};
+        m_cbvHeap = DX12DescriptorHeap{ this, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, D3D12_MAX_SHADER_VISIBLE_DESCRIPTOR_HEAP_SIZE_TIER_1};
+        m_samplerHeap = DX12DescriptorHeap{ this, D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER, D3D12_MAX_SHADER_VISIBLE_SAMPLER_HEAP_SIZE};
+
         m_valid = true;
     }
 
-    ComPtr<D3D12MA::Allocation> Device::CreateCommittedResource(const D3D12MA::ALLOCATION_DESC& allocDesc, const D3D12_RESOURCE_DESC1 *pDesc,
+    ComPtr<D3D12MA::Allocation> Device::CreateResource(const D3D12MA::ALLOCATION_DESC& allocDesc, const D3D12_RESOURCE_DESC1 *pDesc,
         D3D12_BARRIER_LAYOUT initialLayout) const {
 
         ComPtr<D3D12MA::Allocation> alloc;
@@ -122,4 +168,45 @@ namespace Shift::DX12 {
         }
         return fence;
     }
+
+    D3D12_CPU_DESCRIPTOR_HANDLE Device::CreateRenderTargetView(ID3D12Resource *pResource, D3D12_RENDER_TARGET_VIEW_DESC *pDesc) const {
+        D3D12_CPU_DESCRIPTOR_HANDLE handle = m_rtvHeap.GetNextCPUDescriptorHandle();
+        m_device->CreateRenderTargetView(pResource, pDesc, handle);
+        return handle;
+    }
+
+    D3D12_CPU_DESCRIPTOR_HANDLE Device::CreateShaderResourceView(ID3D12Resource *pResource, D3D12_SHADER_RESOURCE_VIEW_DESC *pDesc) const {
+        D3D12_CPU_DESCRIPTOR_HANDLE handle = m_cbvHeap.GetNextCPUDescriptorHandle();
+        m_device->CreateShaderResourceView(pResource, pDesc, handle);
+        return handle;
+    }
+
+    D3D12_CPU_DESCRIPTOR_HANDLE Device::CreateDepthStencilView(ID3D12Resource *pResource, D3D12_DEPTH_STENCIL_VIEW_DESC *pDesc) const {
+        D3D12_CPU_DESCRIPTOR_HANDLE handle = m_dsvHeap.GetNextCPUDescriptorHandle();
+        m_device->CreateDepthStencilView(pResource, pDesc, handle);
+        return handle;
+    }
+
+    D3D12_CPU_DESCRIPTOR_HANDLE Device::CreateSampler(D3D12_SAMPLER_DESC *pDesc) const {
+        D3D12_CPU_DESCRIPTOR_HANDLE handle = m_samplerHeap.GetNextCPUDescriptorHandle();
+        m_device->CreateSampler(pDesc, handle);
+        return handle;
+    }
+
+    void Device::FreeRenderTargetView(D3D12_CPU_DESCRIPTOR_HANDLE handle) const {
+        m_rtvHeap.Free(handle);
+    }
+
+    void Device::FreeShaderResourceView(D3D12_CPU_DESCRIPTOR_HANDLE handle) const {
+        m_cbvHeap.Free(handle);
+    }
+
+    void Device::FreeDepthStencilView(D3D12_CPU_DESCRIPTOR_HANDLE handle) const {
+        m_dsvHeap.Free(handle);
+    }
+
+    void Device::FreeSampler(D3D12_CPU_DESCRIPTOR_HANDLE handle) const {
+        m_samplerHeap.Free(handle);
+    }
+
 } // Shift::DX12

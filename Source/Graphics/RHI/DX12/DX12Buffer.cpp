@@ -36,8 +36,12 @@ namespace Shift::DX12 {
         resourceDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
         resourceDesc.Flags = D3D12_RESOURCE_FLAG_NONE;
 
-        m_allocation = m_device->CreateCommittedResource(allocDesc, &resourceDesc, D3D12_BARRIER_LAYOUT_UNDEFINED);
+        m_allocation = m_device->CreateResource(allocDesc, &resourceDesc, D3D12_BARRIER_LAYOUT_UNDEFINED);
         m_valid = (m_allocation);
+        //! Persistently map, like we do in vk
+        if (m_valid && allocDesc.HeapType != D3D12_HEAP_TYPE_DEFAULT) {
+            m_mapped = Map();
+        }
     }
 
     bool Buffer::IsValid() const { return m_valid; }

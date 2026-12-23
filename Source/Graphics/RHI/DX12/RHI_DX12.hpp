@@ -1,9 +1,15 @@
 #ifndef SHIFT_RHI_DX12_HPP
 #define SHIFT_RHI_DX12_HPP
 
+#include "DX12Include.hpp"
+
 namespace Shift {
     template<>
-    inline void RenderHardwareInterface<RHI::DX12>::WaitForGPU() { SRHI_NOT_IMPLEMENTED(); }
+    inline void RenderHardwareInterface<RHI::DX12>::WaitForGPU() {
+        TimelineSemaphore lockSem{m_local.device.get(), 0};
+        m_local.device->GetGraphicsQueue()->Signal(lockSem.DX_Get(), 1);
+        lockSem.Wait(1);
+    }
 
     template<>
     inline const RHICapabilities& RenderHardwareInterface<RHI::DX12>::GetCapabilities() const {
