@@ -30,23 +30,24 @@ namespace Shift::Graphics {
         const std::vector<std::string> includePaths{
             m_shaderSourceFolder.string(),
             Shift::Util::GetShiftGPUSharedDir(),
+            Shift::Util::GetShiftRHIShaderDir(),
         };
 
         m_compiler.Init(includePaths, m_shaderTarget);
 
 
         auto& watcher = Shift::Util::FileWatcher::Get();
-        watcher.AddWatch(m_shaderSourceFolder.string(),
-                [this](const auto& path, auto action) {
-                    //! We ignore any non-slang/temp files IDEs might create
-                    if (!path.ends_with(".slang")) {
-                        return;
-                    }
-                    if (action == Shift::Util::FileWatcher::EFileAction::Modified) {
-                        MarkDirty(path);
-                    }
-                }
-            );
+        const auto onFileChange = [this](const auto& path, auto action) {
+            //! We ignore any non-slang/temp files IDEs might create
+            if (!path.ends_with(".slang")) {
+                return;
+            }
+            if (action == Shift::Util::FileWatcher::EFileAction::Modified) {
+                MarkDirty(path);
+            }
+        };
+        watcher.AddWatch(m_shaderSourceFolder.string(), onFileChange);
+        watcher.AddWatch(Shift::Util::GetShiftRHIShaderDir(), onFileChange);
 
         //! Get fallback shaders in case compilation crashes
         ShaderDescriptor fallbackDescriptor;

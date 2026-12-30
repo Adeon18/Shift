@@ -1141,7 +1141,7 @@ TEST_CASE("the engine survives a scripted frame storm validation-clean") {
         {"PostProcess/AutoExposure.slang", 2},
         {"Lib/FrameData.slang", FORWARD_PIPELINES + 5},
         //! Imported by FrameData, so it reaches exactly what FrameData reaches
-        {"Lib/BufferAccess.slang", FORWARD_PIPELINES + 5},
+        {"../../Source/Graphics/RHI/Shaders/BufferAccess.slang", FORWARD_PIPELINES + 5},
         {"Lib/Bindless.slang", FORWARD_PIPELINES + 3},
         {"Lib/VertexPull.slang", FORWARD_PIPELINES},
         {"Lib/MaterialFetch.slang", FORWARD_PIPELINES},
@@ -1158,7 +1158,7 @@ TEST_CASE("the engine survives a scripted frame storm validation-clean") {
     };
     for (const DirtiedShader& shader : dirtiedShaders) {
         CAPTURE(shader.path);
-        renderer.GetShaderManager().MarkDirty(Shift::Util::GetShiftShaderSrcDir() + shader.path);
+        renderer.GetShaderManager().MarkDirty(std::filesystem::path(Shift::Util::GetShiftShaderSrcDir() + shader.path).lexically_normal().string());
         CHECK_MESSAGE(renderer.HotReloadShaders() == shader.expectedRebuilds,
                       "marking this dirty rebuilt the wrong number of pipelines: a dependency "
                       "list does not reach through the import");

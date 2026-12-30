@@ -1,7 +1,7 @@
 //! Auto-exposure via histogram, Tardif
 import Lib.FrameData;
 import Lib.Bindless;
-import Lib.BufferAccess;
+import BufferAccess;
 
 static const float EPSILON = 1e-8;
 //! They got it from CIE

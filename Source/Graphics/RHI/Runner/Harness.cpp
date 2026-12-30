@@ -6,7 +6,9 @@
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <optional>
 
+#include "Graphics/RHI/Common/Log.hpp"
 #include "stb_image.h"
 #include "stb_image_write.h"
 #ifdef _MSC_VER
@@ -49,6 +51,7 @@ namespace Shift::Samples {
             std::ifstream file(path, std::ios::binary);
             std::vector<uint8_t> bytecode{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
             if (bytecode.empty()) {
+                SRHI_LOG(Error, "No bytecode at {}", path.string());
                 return nullptr;
             }
             return RHI::UniquePtr<Shader>{rhi.CreateInterface()->CreateShader(bytecode, {.type = type, .path = path.string()})};
@@ -86,6 +89,11 @@ namespace Shift::Samples {
         })};
     }
 
+    RHI::UniquePtr<Texture> CreateDepthTarget(const SampleContext& ctx) {
+        return RHI::UniquePtr<Texture>{ctx.rhi.CreateInterface()->CreateTexture(
+            TextureDescriptor::CreateDepthTextureDesc(ctx.width, ctx.height, "SampleDepth", SAMPLE_DEPTH_FORMAT))};
+    }
+
     GraphicsPipeline CreateGraphicsPipeline(RenderBackend& rhi, const char* shaderName, PipelineDescriptor desc) {
         GraphicsPipeline out;
         out.vertex = LoadShader(rhi, shaderName, EShaderType::Vertex);
@@ -104,7 +112,8 @@ namespace Shift::Samples {
     }
 
     RHI::UniquePtr<Buffer> CreateFilledBuffer(RenderBackend& rhi, EBufferType type, std::span<const std::byte> data, const char* name) {
-        RHI::UniquePtr<Buffer> buffer{rhi.CreateInterface()->CreateBuffer({.size = data.size(), .name = name, .type = type})};
+        RHI::UniquePtr<Buffer> buffer{rhi.CreateInterface()->CreateBuffer({
+            .size = data.size(), .name = name, .type = type, .isShaderAddressable = type == EBufferType::Storage})};
         RHI::UniquePtr<Buffer> staging{rhi.CreateInterface()->CreateBuffer({.size = data.size(), .name = "SampleStaging", .type = EBufferType::Staging})};
         if (!buffer->IsValid() || !staging->IsValid() || staging->GetMapped() == nullptr) {
             return nullptr;
@@ -122,7 +131,53 @@ namespace Shift::Samples {
         return buffer;
     }
 
-    void BeginColorPass(RenderContextEncoder& encoder, Texture& target, const UClearColor& clear) {
+    RHI::UniquePtr<Texture> CreateFilledTexture(RenderBackend& rhi, uint32_t width, uint32_t height, std::span<const uint8_t> rgba, const char* name, uint32_t mips) {
+        RHI::UniquePtr<Texture> texture{rhi.CreateInterface()->CreateTexture({
+            .width = width,
+            .height = height,
+            .mips = mips,
+            .format = SAMPLE_COLOR_FORMAT,
+            .usageFlags = ETextureUsageFlags::Sampled | ETextureUsageFlags::TransferDst | ETextureUsageFlags::TransferSrc,
+            .name = name,
+        })};
+        const TextureCopyFootprint footprint = rhi.GetTextureCopyFootprint(SAMPLE_COLOR_FORMAT, width, height);
+        RHI::UniquePtr<Buffer> staging{rhi.CreateInterface()->CreateBuffer({.size = footprint.size, .name = "SampleStaging", .type = EBufferType::Staging})};
+        if (!texture->IsValid() || !staging->IsValid() || staging->GetMapped() == nullptr) {
+            return nullptr;
+        }
+        CopyToFootprint(staging->GetMapped(), footprint, rgba);
+
+        RenderContextEncoder* encoder = BeginGraphicsCmds(rhi);
+        if (encoder == nullptr) {
+            return nullptr;
+        }
+        //! GenerateMips blits right after the copy, so its scope has to cover both
+        encoder->TransitionTexture(*texture, EResourceLayout::TransferDstOptimal, mips > 1 ? EPipelineStageFlags::AllTransferBit : EPipelineStageFlags::CopyBit);
+        encoder->CopyBufferToTexture({staging.get(), 0u}, {
+            .texture = texture.get(),
+            .size = {width, height, 1u},
+            .offset = {0, 0, 0},
+            .subresourceRange = {
+                .aspect = ETextureAspect::Color,
+                .baseMipLevel = 0u,
+                .levelCount = 1u,
+                .baseArrayLayer = 0u,
+                .layerCount = 1u
+            },
+            .bufferRowPitch = footprint.rowPitch
+        });
+        if (mips > 1) {
+            encoder->GenerateMips(*texture, EResourceLayout::ShaderReadOnlyOptimal, EPipelineStageFlags::FragmentShaderBit);
+        } else {
+            encoder->TransitionTexture(*texture, EResourceLayout::ShaderReadOnlyOptimal, EPipelineStageFlags::FragmentShaderBit);
+        }
+        if (!SubmitAndWait(rhi, rhi.GetGraphicsContext())) {
+            return nullptr;
+        }
+        return texture;
+    }
+
+    void BeginColorPass(RenderContextEncoder& encoder, Texture& target, const UClearColor& clear, Texture* depth) {
         const uint32_t width = target.GetWidth();
         const uint32_t height = target.GetHeight();
 
@@ -133,8 +188,15 @@ namespace Shift::Samples {
             .loadOperation = EAttachmentLoadOperation::Clear,
             .clearValue = {.color = clear},
         });
+        std::optional<Texture*> depthTarget;
+        if (depth != nullptr) {
+            encoder.TransitionTexture(*depth, EResourceLayout::DepthStencilAttachmentOptimal,
+                                      EPipelineStageFlags::EarlyFragmentTestsBit | EPipelineStageFlags::LateFragmentTestsBit);
+            pass.depthAttachment = RenderPassDescriptor::RenderPassAttachmentInfo{};
+            depthTarget = depth;
+        }
         std::array targets{&target};
-        encoder.BeginRenderPass(pass, targets, std::nullopt);
+        encoder.BeginRenderPass(pass, targets, depthTarget);
         encoder.SetViewport({0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height), 0.0f, 1.0f});
         encoder.SetScissor({{0, 0}, {width, height}});
     }

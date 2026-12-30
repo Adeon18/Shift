@@ -5,11 +5,13 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <format>
 #include <string>
 #include <vector>
 
 #include "Graphics/RHI/Common/NotImplemented.hpp"
 #include "Harness.hpp"
+#include "Process.hpp"
 #include "Report.hpp"
 #include "Sample.hpp"
 
@@ -19,6 +21,8 @@ using namespace Shift::Samples;
 namespace {
     struct Options {
         std::string filter;
+        //! Set by the runner itself: this process runs only that sample and writes its results to a file
+        std::string child;
         bool list = false;
         bool updateGoldens = false;
         uint32_t width = 1920;
@@ -26,6 +30,8 @@ namespace {
     };
 
     const std::filesystem::path REPORT_DIR = SHIFT_RHI_REPORT_DIR;
+    //! A sample that takes longer hangs
+    constexpr uint32_t SAMPLE_TIMEOUT_MS = 30'000;
 
     bool ParseOptions(int argc, char** argv, Options& options) {
         for (int i = 1; i < argc; ++i) {
@@ -37,6 +43,8 @@ namespace {
                 options.updateGoldens = true;
             } else if (arg == "--filter" && hasValue) {
                 options.filter = argv[++i];
+            } else if (arg == "--child" && hasValue) {
+                options.child = argv[++i];
             } else if (arg == "--width" && hasValue) {
                 options.width = static_cast<uint32_t>(std::strtoul(argv[++i], nullptr, 10));
             } else if (arg == "--height" && hasValue) {
@@ -207,12 +215,124 @@ namespace {
         }
         return result;
     }
+
+    void RunInProcess(const Options& options, const std::vector<const Sample*>& selected, RunReport& report) {
+        RHIRequiredFeatures features = ShiftSelectedAPI::requiredFeatures;
+        features.VK_syncValidation = true;
+        const RHIAppInfo appInfo{.appName = "ShiftRHISamples", .engineName = "Shift"};
+
+        RenderBackend rhi;
+        bool initialized = false;
+        try {
+            ResetValidationStats();
+            initialized = rhi.Init(NativeWindow{}, options.width, options.height, appInfo, {.maxImages = 16, .maxSamplers = 16}, features);
+            AppendValidation(report.init, GetValidationStats());
+            if (initialized) {
+                report.device = rhi.GetCapabilities().version.deviceName;
+            } else {
+                report.init.status = EStatus::Failed;
+                report.init.message = report.init.message.empty() ? "RHI init failed" : "RHI init failed\n" + report.init.message;
+            }
+        } catch (const RHINotImplemented& e) {
+            SetNotImplemented(report.init, e);
+            AppendValidation(report.init, TryGetValidationStats());
+        }
+
+        const bool initThrew = report.init.status == EStatus::NotImplemented;
+        if (initialized && !initThrew) {
+            for (const Sample* sample : selected) {
+                report.samples.push_back(RunSample(options, rhi, *sample));
+            }
+        } else {
+            for (const Sample* sample : selected) {
+                SampleResult result = MakeResult(*sample);
+                result.status = initThrew ? EStatus::NotImplemented : EStatus::Failed;
+                result.missing = report.init.missing;
+                result.message = initThrew ? report.init.message : "RHI init failed";
+                report.samples.push_back(std::move(result));
+            }
+        }
+
+        try {
+            ResetValidationStats();
+            if (initialized) {
+                rhi.Destroy();
+            }
+            AppendValidation(report.teardown, GetValidationStats());
+        } catch (const RHINotImplemented& e) {
+            SetNotImplemented(report.teardown, e);
+            AppendValidation(report.teardown, TryGetValidationStats());
+        }
+    }
+
+    std::filesystem::path ChildResultPath(const std::string& name) {
+        return REPORT_DIR / BackendFolder() / (name + ".result");
+    }
+
+    //! Every sample has the same init, so only the first problem of each stage is kept
+    void KeepFirstProblem(StageResult& stage, const StageResult& child, const char* sample) {
+        if (stage.status == EStatus::Passed && child.status != EStatus::Passed) {
+            stage = child;
+            stage.message = std::string(sample) + ": " + child.message;
+        }
+    }
+
+    //! One process per sample, so a throw, crash or hang can't reach the next one
+    void RunIsolated(const Options& options, const std::vector<const Sample*>& selected, RunReport& report) {
+        for (const Sample* sample : selected) {
+            std::printf("---- %s\n", sample->name);
+            std::fflush(stdout);
+
+            std::vector<std::string> arguments{"--child", sample->name, "--width", std::to_string(options.width), "--height", std::to_string(options.height)};
+            if (options.updateGoldens) {
+                arguments.emplace_back("--update-goldens");
+            }
+            const ProcessResult process = RunSelf(arguments, SAMPLE_TIMEOUT_MS);
+
+            RunReport child;
+            const std::filesystem::path resultPath = ChildResultPath(sample->name);
+            if (process.end == EProcessEnd::Exited && process.exitCode == 0 && LoadRun(resultPath, child)) {
+                report.device = child.device;
+                KeepFirstProblem(report.init, child.init, sample->name);
+                KeepFirstProblem(report.teardown, child.teardown, sample->name);
+                report.samples.push_back(std::move(child.samples.front()));
+            } else {
+                SampleResult result = MakeResult(*sample);
+                switch (process.end) {
+                    case EProcessEnd::Exited: result.message = std::format("crashed, exit code 0x{:08X}", process.exitCode); break;
+                    case EProcessEnd::TimedOut: result.message = std::format("hung, stopped after {} s", SAMPLE_TIMEOUT_MS / 1000); break;
+                    case EProcessEnd::NotStarted: result.message = "failed to start the sample's process"; break;
+                }
+                result.message += std::format(", debug it alone with --filter {}", sample->name);
+                report.samples.push_back(std::move(result));
+            }
+            std::error_code ec;
+            std::filesystem::remove(resultPath, ec);
+        }
+    }
+
+    int RunChild(const Options& options) {
+        DisableCrashDialogs();
+        //! Buffered lines would be lost in a crash
+        std::setvbuf(stdout, nullptr, _IONBF, 0);
+        for (const Sample& sample : GetSamples()) {
+            if (options.child == sample.name) {
+                RunReport report;
+                RunInProcess(options, {&sample}, report);
+                return SaveRun(ChildResultPath(options.child), report) ? 0 : 1;
+            }
+        }
+        return 1;
+    }
 }
 
 int main(int argc, char** argv) {
     Options options;
     if (!ParseOptions(argc, argv, options)) {
         return 1;
+    }
+    if (!options.child.empty()) {
+        return RunChild(options);
     }
 
     std::vector<const Sample*> selected;
@@ -253,51 +373,10 @@ int main(int argc, char** argv) {
     const auto ranAt = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch());
     RunReport report{.backend = ShiftSelectedAPI::Name, .width = options.width, .height = options.height, .ranAtMs = ranAt.count()};
 
-    RHIRequiredFeatures features = ShiftSelectedAPI::requiredFeatures;
-    features.VK_syncValidation = true;
-    const RHIAppInfo appInfo{.appName = "ShiftRHISamples", .engineName = "Shift"};
-
-    RenderBackend rhi;
-    bool initialized = false;
-    try {
-        ResetValidationStats();
-        initialized = rhi.Init(NativeWindow{}, options.width, options.height, appInfo, {.maxImages = 16, .maxSamplers = 16}, features);
-        AppendValidation(report.init, GetValidationStats());
-        if (initialized) {
-            report.device = rhi.GetCapabilities().version.deviceName;
-        } else {
-            report.init.status = EStatus::Failed;
-            report.init.message = report.init.message.empty() ? "RHI init failed" : "RHI init failed\n" + report.init.message;
-        }
-    } catch (const RHINotImplemented& e) {
-        SetNotImplemented(report.init, e);
-        AppendValidation(report.init, TryGetValidationStats());
-    }
-
-    const bool initThrew = report.init.status == EStatus::NotImplemented;
-    if (initialized && !initThrew) {
-        for (const Sample* sample : selected) {
-            report.samples.push_back(RunSample(options, rhi, *sample));
-        }
+    if (selected.size() > 1) {
+        RunIsolated(options, selected, report);
     } else {
-        for (const Sample* sample : selected) {
-            SampleResult result = MakeResult(*sample);
-            result.status = initThrew ? EStatus::NotImplemented : EStatus::Failed;
-            result.missing = report.init.missing;
-            result.message = initThrew ? report.init.message : "RHI init failed";
-            report.samples.push_back(std::move(result));
-        }
-    }
-
-    try {
-        ResetValidationStats();
-        if (initialized) {
-            rhi.Destroy();
-        }
-        AppendValidation(report.teardown, GetValidationStats());
-    } catch (const RHINotImplemented& e) {
-        SetNotImplemented(report.teardown, e);
-        AppendValidation(report.teardown, TryGetValidationStats());
+        RunInProcess(options, selected, report);
     }
     report.totalMs = MsSince(totalStart);
 

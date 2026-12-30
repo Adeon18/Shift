@@ -239,7 +239,7 @@ TEST_CASE("every engine shader compiles to non-empty bytecode") {
     REQUIRE_MESSAGE(std::filesystem::exists(shaderSrcDir), "shader source dir missing: ", shaderSrcDir);
 
     SlangCompiler compiler;
-    compiler.Init(std::vector<std::string>{shaderSrcDir, Util::GetShiftGPUSharedDir()}, SHADER_TARGET);
+    compiler.Init(std::vector<std::string>{shaderSrcDir, Util::GetShiftGPUSharedDir(), Util::GetShiftRHIShaderDir()}, SHADER_TARGET);
 
     for (const auto& entry : SHADER_MANIFEST) {
         CAPTURE(entry.relativePath);
@@ -325,7 +325,7 @@ TEST_CASE("the shader's bindless declarations sit where the global set declares 
     REQUIRE_MESSAGE(std::filesystem::exists(trianglePS), "triangle PS missing: ", trianglePS);
 
     SlangCompiler compiler;
-    compiler.Init(std::vector<std::string>{shaderSrcDir, Util::GetShiftGPUSharedDir()}, SHADER_TARGET);
+    compiler.Init(std::vector<std::string>{shaderSrcDir, Util::GetShiftGPUSharedDir(), Util::GetShiftRHIShaderDir()}, SHADER_TARGET);
 
     const auto result = compiler.Compile(trianglePS, "mainPS", EShaderType::Fragment);
     REQUIRE_MESSAGE(result.isValid, result.errorLog);

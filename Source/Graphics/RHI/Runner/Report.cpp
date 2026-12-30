@@ -2,6 +2,7 @@
 
 #include <format>
 #include <fstream>
+#include <iomanip>
 
 namespace Shift::Samples {
     namespace {
@@ -70,5 +71,40 @@ namespace Shift::Samples {
         }
         file << "  ]\n};\n";
         return static_cast<bool>(file);
+    }
+
+    bool SaveRun(const std::filesystem::path& path, const RunReport& report) {
+        std::ofstream file(path, std::ios::trunc);
+        file << std::quoted(report.device) << '\n';
+        for (const StageResult* stage : {&report.init, &report.teardown}) {
+            file << static_cast<int>(stage->status) << ' ' << std::quoted(stage->message) << ' ' << std::quoted(stage->missing) << '\n';
+        }
+        const SampleResult& s = report.samples.front();
+        file << std::quoted(s.name) << ' ' << static_cast<int>(s.status) << ' ' << std::quoted(s.message) << ' ' << std::quoted(s.missing) << '\n';
+        file << s.runMs << ' ' << s.flipMs << ' ' << s.pngMs << ' ' << s.flipMean << ' ' << s.threshold << '\n';
+        file << std::quoted(s.output) << ' ' << std::quoted(s.golden) << ' ' << std::quoted(s.diff) << '\n';
+        file.close();
+        return !file.fail();
+    }
+
+    bool LoadRun(const std::filesystem::path& path, RunReport& report) {
+        std::ifstream file(path);
+        file >> std::quoted(report.device);
+        for (StageResult* stage : {&report.init, &report.teardown}) {
+            int status = 0;
+            file >> status >> std::quoted(stage->message) >> std::quoted(stage->missing);
+            stage->status = static_cast<EStatus>(status);
+        }
+        SampleResult s;
+        int status = 0;
+        file >> std::quoted(s.name) >> status >> std::quoted(s.message) >> std::quoted(s.missing);
+        s.status = static_cast<EStatus>(status);
+        file >> s.runMs >> s.flipMs >> s.pngMs >> s.flipMean >> s.threshold;
+        file >> std::quoted(s.output) >> std::quoted(s.golden) >> std::quoted(s.diff);
+        if (!file) {
+            return false;
+        }
+        report.samples.push_back(std::move(s));
+        return true;
     }
 } // Shift::Samples

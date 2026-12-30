@@ -78,15 +78,21 @@ endif()
 set(SHIFT_RHI_SLANGC "${slang_binaries_SOURCE_DIR}/bin/slangc${CMAKE_EXECUTABLE_SUFFIX}")
 set(SHIFT_RHI_SAMPLE_SHADERS_OUT ${CMAKE_CURRENT_BINARY_DIR}/SampleShaders)
 file(GLOB SHIFT_RHI_SAMPLE_SHADERS ${CMAKE_CURRENT_SOURCE_DIR}/Samples/Shaders/*.slang)
+# The RHI's own shader modules, the only ones a sample may import
+set(SHIFT_RHI_SHADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/Shaders)
+file(GLOB SHIFT_RHI_SHADER_MODULES ${SHIFT_RHI_SHADER_DIR}/*.slang)
 if (SHIFT_RHI_BACKEND STREQUAL "DX12")
     set(SHIFT_RHI_SAMPLE_SHADER_EXT ".dxil")
     # The pinned DXC, never the one on PATH (the Vulkan SDK ships its own)
     set(SHIFT_RHI_SLANGC_TARGET -target dxil -profile sm_6_6 -dxc-path ${dxc_SOURCE_DIR}/bin/x64)
     set(SHIFT_RHI_SLANGC_DEPENDS ${dxc_SOURCE_DIR}/bin/x64/dxcompiler.dll)
+    # A shader DXIL cannot compile yet leaves an empty file, so that it's sample fails
+    set(SHIFT_RHI_SLANGC_ON_ERROR || ${CMAKE_COMMAND} -E touch)
 else()
     set(SHIFT_RHI_SAMPLE_SHADER_EXT ".spv")
-    set(SHIFT_RHI_SLANGC_TARGET -target spirv -profile glsl_450 -emit-spirv-directly -fvk-use-scalar-layout)
+    set(SHIFT_RHI_SLANGC_TARGET -target spirv -profile glsl_450 -emit-spirv-directly -fvk-use-scalar-layout -DSAMPLE_POINT_SIZE)
     set(SHIFT_RHI_SLANGC_DEPENDS)
+    set(SHIFT_RHI_SLANGC_ON_ERROR)
 endif()
 set(SHIFT_RHI_SAMPLE_BYTECODE)
 foreach(shader ${SHIFT_RHI_SAMPLE_SHADERS})
@@ -100,12 +106,17 @@ foreach(shader ${SHIFT_RHI_SAMPLE_SHADERS})
             set(slangStage fragment)
         endif()
         set(output ${SHIFT_RHI_SAMPLE_SHADERS_OUT}/${name}.${stage}${SHIFT_RHI_SAMPLE_SHADER_EXT})
+        set(onError ${SHIFT_RHI_SLANGC_ON_ERROR})
+        if (onError)
+            list(APPEND onError ${output})
+        endif()
         add_custom_command(
                 OUTPUT ${output}
                 COMMAND ${CMAKE_COMMAND} -E make_directory ${SHIFT_RHI_SAMPLE_SHADERS_OUT}
+                COMMAND ${CMAKE_COMMAND} -E rm -f ${output}
                 COMMAND ${SHIFT_RHI_SLANGC} ${shader} -entry ${entry} -stage ${slangStage}
-                        ${SHIFT_RHI_SLANGC_TARGET} -matrix-layout-row-major -o ${output}
-                DEPENDS ${shader} ${SHIFT_RHI_SLANGC} ${SHIFT_RHI_SLANGC_DEPENDS}
+                        -I ${SHIFT_RHI_SHADER_DIR} ${SHIFT_RHI_SLANGC_TARGET} -matrix-layout-row-major -o ${output} ${onError}
+                DEPENDS ${shader} ${SHIFT_RHI_SHADER_MODULES} ${SHIFT_RHI_SLANGC} ${SHIFT_RHI_SLANGC_DEPENDS}
                 VERBATIM
         )
         list(APPEND SHIFT_RHI_SAMPLE_BYTECODE ${output})

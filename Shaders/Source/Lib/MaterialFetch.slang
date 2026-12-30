@@ -1,6 +1,6 @@
 //! Material fetching logic.
 import Lib.FrameData;
-import Lib.BufferAccess;
+import BufferAccess;
 
 MaterialData LoadMaterial(FrameConstants frame, uint materialIndex)
 {

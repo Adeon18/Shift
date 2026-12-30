@@ -1,6 +1,6 @@
 //! Here is the entire vertex pull logic from FrameData.
 import Lib.FrameData;
-import Lib.BufferAccess;
+import BufferAccess;
 
 float3 LoadPosition(FrameConstants frame, uint vertexIndex)
 {

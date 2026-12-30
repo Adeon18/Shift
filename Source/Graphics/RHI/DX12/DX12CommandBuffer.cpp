@@ -298,7 +298,21 @@ namespace Shift::DX12 {
         m_commandList->IASetVertexBuffers(firstBind, static_cast<UINT>(buffers.size()), views.data());
     }
 
-    void CommandBuffer::BindIndexBuffer(const BufferOpDescriptor& buffer, EIndexSize indexSize) const { SRHI_NOT_IMPLEMENTED(); }
+    void CommandBuffer::BindIndexBuffer(const BufferOpDescriptor& buffer, EIndexSize indexSize) const {
+        const auto ToIndexFormat = [](EIndexSize size) {
+            switch (size) {
+                case EIndexSize::UInt16: return DXGI_FORMAT_R16_UINT;
+                case EIndexSize::UInt32: return DXGI_FORMAT_R32_UINT;
+                default:                 return DXGI_FORMAT_UNKNOWN; //! DX12 has no 8-bit indices
+            }
+        };
+
+        D3D12_INDEX_BUFFER_VIEW view;
+        view.BufferLocation = buffer.buffer->DX_GetResource()->GetGPUVirtualAddress() + buffer.offset;
+        view.Format = ToIndexFormat(indexSize);
+        view.SizeInBytes = static_cast<UINT>(buffer.buffer->GetSize() - buffer.offset);
+        m_commandList->IASetIndexBuffer(&view);
+    }
     void CommandBuffer::BindGraphicsPipeline(const Pipeline& pipeline) const {
         m_commandList->IASetPrimitiveTopology(Util::ShiftToDX12PrimitiveTopology(pipeline.m_descriptor.topology));
         m_commandList->SetGraphicsRootSignature(pipeline.m_rootSignature.Get());

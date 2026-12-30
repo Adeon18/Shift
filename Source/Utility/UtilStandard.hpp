@@ -27,6 +27,11 @@ namespace Shift::Util {
         return std::string{SHIFT_ROOT} + "/Shaders/Source/";
     }
 
+    //! Shader modules the RHI ships
+    constexpr std::string GetShiftRHIShaderDir() {
+        return std::string{SHIFT_ROOT} + "/Source/Graphics/RHI/Shaders/";
+    }
+
     //! The CPU/GPU shared header directory
     constexpr std::string GetShiftGPUSharedDir() {
         return std::string{SHIFT_ROOT} + "/Source/Graphics/Shared/";

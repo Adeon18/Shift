@@ -11,6 +11,9 @@ namespace Shift::Samples {
     };
     PipelineDescriptor ColorVertexPipelineDescriptor();
 
+    //! Four coloured quadrants, a gradient and a 2-texel checker, so orientation, filtering and mips all show. RGBA8
+    std::vector<uint8_t> MakePattern(uint32_t size);
+
     SampleOutput RunClear(SampleContext& ctx);
     SampleOutput RunTriangle(SampleContext& ctx);
     SampleOutput RunVertexBuffer(SampleContext& ctx);
@@ -18,6 +21,14 @@ namespace Shift::Samples {
     SampleOutput RunIndexed(SampleContext& ctx);
     SampleOutput RunInstanced(SampleContext& ctx);
     SampleOutput RunUniformBuffer(SampleContext& ctx);
+    SampleOutput RunDrawParameters(SampleContext& ctx);
+    SampleOutput RunRasterGrid(SampleContext& ctx);
+    SampleOutput RunDepth(SampleContext& ctx);
+    SampleOutput RunBufferPull(SampleContext& ctx);
+    SampleOutput RunBindlessTexture(SampleContext& ctx);
+    SampleOutput RunBindingLayout(SampleContext& ctx);
+    SampleOutput RunMipChain(SampleContext& ctx);
+    SampleOutput RunSamplerGrid(SampleContext& ctx);
 } // Shift::Samples
 
 #endif //SHIFT_RHI_SAMPLES_HPP

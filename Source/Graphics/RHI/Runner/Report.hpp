@@ -48,6 +48,10 @@ namespace Shift::Samples {
 
     //! results.js is loaded by a script tag, so report.html works from file://; each backend adds itself to window.SHIFT_RESULTS
     [[nodiscard]] bool WriteReport(const std::filesystem::path& folder, const RunReport& report);
+
+    //! How a sample's own process hands its results back: device, init, teardown and one sample
+    [[nodiscard]] bool SaveRun(const std::filesystem::path& path, const RunReport& report);
+    [[nodiscard]] bool LoadRun(const std::filesystem::path& path, RunReport& report);
 } // Shift::Samples
 
 #endif //SHIFT_RHI_REPORT_HPP
