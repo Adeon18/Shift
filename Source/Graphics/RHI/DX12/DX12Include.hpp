@@ -14,6 +14,10 @@
 
 namespace Shift::DX12 {
     using Microsoft::WRL::ComPtr;
+    namespace Constants {
+        static constexpr uint32_t ROOT_CONSTANT_INDEX = 0;
+        static constexpr uint32_t ROOT_CONSTANT_REGISTER = 999;
+    } // Constants
 } // Shift
 
 #endif //SHIFT_DX12INCLUDE_HPP

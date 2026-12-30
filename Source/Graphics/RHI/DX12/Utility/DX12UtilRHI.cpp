@@ -475,4 +475,257 @@ namespace Shift::DX12::Util {
         }
         return dsv;
     }
+
+    DXGI_FORMAT ShiftToDX12VertexFormat(EVertexAttributeFormat format) {
+        switch (format) {
+            case EVertexAttributeFormat::R32G32_SignedFloat:       return DXGI_FORMAT_R32G32_FLOAT;
+            case EVertexAttributeFormat::R32G32B32_SignedFloat:    return DXGI_FORMAT_R32G32B32_FLOAT;
+            case EVertexAttributeFormat::R32G32B32A32_SignedFloat: return DXGI_FORMAT_R32G32B32A32_FLOAT;
+            default:                                               return DXGI_FORMAT_UNKNOWN;
+        }
+    }
+
+    D3D12_INPUT_CLASSIFICATION ShiftToDX12VertexInputRate(EVertexInputRate rate) {
+        return rate == EVertexInputRate::PerInstance ? D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA : D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA;
+    }
+
+    D3D12_PRIMITIVE_TOPOLOGY_TYPE ShiftToDX12PrimitiveTopologyType(EPrimitiveTopology topology) {
+        switch (topology) {
+            case EPrimitiveTopology::PointList:
+                return D3D12_PRIMITIVE_TOPOLOGY_TYPE_POINT;
+            case EPrimitiveTopology::LineList:
+            case EPrimitiveTopology::LineStrip:
+            case EPrimitiveTopology::LineListAdjacency:
+            case EPrimitiveTopology::LineStripAdjacency:
+                return D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE;
+            case EPrimitiveTopology::PatchList:
+                return D3D12_PRIMITIVE_TOPOLOGY_TYPE_PATCH;
+            default:
+                return D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
+        }
+    }
+
+    D3D12_PRIMITIVE_TOPOLOGY ShiftToDX12PrimitiveTopology(EPrimitiveTopology topology) {
+        switch (topology) {
+            case EPrimitiveTopology::PointList:              return D3D_PRIMITIVE_TOPOLOGY_POINTLIST;
+            case EPrimitiveTopology::LineList:               return D3D_PRIMITIVE_TOPOLOGY_LINELIST;
+            case EPrimitiveTopology::LineStrip:              return D3D_PRIMITIVE_TOPOLOGY_LINESTRIP;
+            case EPrimitiveTopology::TriangleList:           return D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
+            case EPrimitiveTopology::TriangleStrip:          return D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP;
+            //! Optional in D3D12, needs D3D12_FEATURE_DATA_D3D12_OPTIONS15::TriangleFanSupported
+            case EPrimitiveTopology::TriangleFan:            return D3D_PRIMITIVE_TOPOLOGY_TRIANGLEFAN;
+            case EPrimitiveTopology::LineListAdjacency:      return D3D_PRIMITIVE_TOPOLOGY_LINELIST_ADJ;
+            case EPrimitiveTopology::LineStripAdjacency:     return D3D_PRIMITIVE_TOPOLOGY_LINESTRIP_ADJ;
+            case EPrimitiveTopology::TriangleListAdjacency:  return D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST_ADJ;
+            case EPrimitiveTopology::TriangleStripAdjacency: return D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP_ADJ;
+            //! The control point count is part of the topology so I take 3
+            case EPrimitiveTopology::PatchList:              return D3D_PRIMITIVE_TOPOLOGY_3_CONTROL_POINT_PATCHLIST;
+            default:                                         return D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
+        }
+    }
+
+    D3D12_FILL_MODE ShiftToDX12PolygonMode(EPolygonMode mode) {
+        //! No point fill in D3D12, falls back to solid
+        return mode == EPolygonMode::Line ? D3D12_FILL_MODE_WIREFRAME : D3D12_FILL_MODE_SOLID;
+    }
+
+    D3D12_CULL_MODE ShiftToDX12CullMode(ECullMode mode) {
+        switch (mode) {
+            case ECullMode::Front: return D3D12_CULL_MODE_FRONT;
+            case ECullMode::Back:  return D3D12_CULL_MODE_BACK;
+            default:               return D3D12_CULL_MODE_NONE;
+        }
+    }
+
+    BOOL ShiftToDX12WindingOrder(EWindingOrder order) {
+        return order == EWindingOrder::CounterClockwise;
+    }
+
+    UINT8 ShiftToDX12ColorWriteMask(EColorWriteMask mask) {
+        //! Same bits as D3D12_COLOR_WRITE_ENABLE
+        return static_cast<UINT8>(mask);
+    }
+
+    D3D12_BLEND ShiftToDX12BlendFactor(EBlendFactor factor) {
+        switch (factor) {
+            case EBlendFactor::Zero:                  return D3D12_BLEND_ZERO;
+            case EBlendFactor::One:                   return D3D12_BLEND_ONE;
+            case EBlendFactor::SourceColor:           return D3D12_BLEND_SRC_COLOR;
+            case EBlendFactor::OneMinusSourceColor:   return D3D12_BLEND_INV_SRC_COLOR;
+            case EBlendFactor::DestColor:             return D3D12_BLEND_DEST_COLOR;
+            case EBlendFactor::OneMinusDestColor:     return D3D12_BLEND_INV_DEST_COLOR;
+            case EBlendFactor::SourceAlpha:           return D3D12_BLEND_SRC_ALPHA;
+            case EBlendFactor::OneMinusSourceAlpha:   return D3D12_BLEND_INV_SRC_ALPHA;
+            case EBlendFactor::DestAlpha:             return D3D12_BLEND_DEST_ALPHA;
+            case EBlendFactor::OneMinusDestAlpha:     return D3D12_BLEND_INV_DEST_ALPHA;
+            case EBlendFactor::ConstantColor:         return D3D12_BLEND_BLEND_FACTOR;
+            case EBlendFactor::OneMinusConstantColor: return D3D12_BLEND_INV_BLEND_FACTOR;
+            //! Optional in D3D12, needs D3D12_FEATURE_DATA_D3D12_OPTIONS13::AlphaBlendFactorSupported
+            case EBlendFactor::ConstantAlpha:         return D3D12_BLEND_ALPHA_FACTOR;
+            case EBlendFactor::OneMinusConstantAlpha: return D3D12_BLEND_INV_ALPHA_FACTOR;
+            case EBlendFactor::SourceAlphaSaturate:   return D3D12_BLEND_SRC_ALPHA_SAT;
+            case EBlendFactor::Source1Color:          return D3D12_BLEND_SRC1_COLOR;
+            case EBlendFactor::OneMinusSource1Color:  return D3D12_BLEND_INV_SRC1_COLOR;
+            case EBlendFactor::Source1Alpha:          return D3D12_BLEND_SRC1_ALPHA;
+            case EBlendFactor::OneMinusSource1Alpha:  return D3D12_BLEND_INV_SRC1_ALPHA;
+            default:                                  return D3D12_BLEND_ONE;
+        }
+    }
+
+    D3D12_BLEND ShiftToDX12AlphaBlendFactor(EBlendFactor factor) {
+        switch (factor) {
+            case EBlendFactor::SourceColor:           return D3D12_BLEND_SRC_ALPHA;
+            case EBlendFactor::OneMinusSourceColor:   return D3D12_BLEND_INV_SRC_ALPHA;
+            case EBlendFactor::DestColor:             return D3D12_BLEND_DEST_ALPHA;
+            case EBlendFactor::OneMinusDestColor:     return D3D12_BLEND_INV_DEST_ALPHA;
+            case EBlendFactor::Source1Color:          return D3D12_BLEND_SRC1_ALPHA;
+            case EBlendFactor::OneMinusSource1Color:  return D3D12_BLEND_INV_SRC1_ALPHA;
+            //! BLEND_FACTOR already means the constant's alpha in the alpha equation
+            case EBlendFactor::ConstantAlpha:         return D3D12_BLEND_BLEND_FACTOR;
+            case EBlendFactor::OneMinusConstantAlpha: return D3D12_BLEND_INV_BLEND_FACTOR;
+            default:                                  return ShiftToDX12BlendFactor(factor);
+        }
+    }
+
+    D3D12_BLEND_OP ShiftToDX12BlendOperation(EBlendOperation operation) {
+        switch (operation) {
+            case EBlendOperation::Add:             return D3D12_BLEND_OP_ADD;
+            case EBlendOperation::Subtract:        return D3D12_BLEND_OP_SUBTRACT;
+            case EBlendOperation::ReverseSubtract: return D3D12_BLEND_OP_REV_SUBTRACT;
+            case EBlendOperation::Min:             return D3D12_BLEND_OP_MIN;
+            case EBlendOperation::Max:             return D3D12_BLEND_OP_MAX;
+            default:                               return D3D12_BLEND_OP_ADD;
+        }
+    }
+
+    D3D12_LOGIC_OP ShiftToDX12LogicalOperation(PipelineDescriptor::ColorBlendConfig::ELogicalOperation operation) {
+        using ELogicalOperation = PipelineDescriptor::ColorBlendConfig::ELogicalOperation;
+        switch (operation) {
+            case ELogicalOperation::Clear:        return D3D12_LOGIC_OP_CLEAR;
+            case ELogicalOperation::AND:          return D3D12_LOGIC_OP_AND;
+            case ELogicalOperation::ANDReverse:   return D3D12_LOGIC_OP_AND_REVERSE;
+            case ELogicalOperation::Copy:         return D3D12_LOGIC_OP_COPY;
+            case ELogicalOperation::ANDInverted:  return D3D12_LOGIC_OP_AND_INVERTED;
+            case ELogicalOperation::Noop:         return D3D12_LOGIC_OP_NOOP;
+            case ELogicalOperation::XOR:          return D3D12_LOGIC_OP_XOR;
+            case ELogicalOperation::OR:           return D3D12_LOGIC_OP_OR;
+            case ELogicalOperation::NOR:          return D3D12_LOGIC_OP_NOR;
+            case ELogicalOperation::Equivalent:   return D3D12_LOGIC_OP_EQUIV;
+            case ELogicalOperation::Invert:       return D3D12_LOGIC_OP_INVERT;
+            case ELogicalOperation::ORReverse:    return D3D12_LOGIC_OP_OR_REVERSE;
+            case ELogicalOperation::CopyInverted: return D3D12_LOGIC_OP_COPY_INVERTED;
+            case ELogicalOperation::ORInverted:   return D3D12_LOGIC_OP_OR_INVERTED;
+            case ELogicalOperation::NAND:         return D3D12_LOGIC_OP_NAND;
+            case ELogicalOperation::Set:          return D3D12_LOGIC_OP_SET;
+            default:                              return D3D12_LOGIC_OP_NOOP;
+        }
+    }
+
+    D3D12_COMPARISON_FUNC ShiftToDX12CompareOperation(ECompareOperation compareOp) {
+        switch (compareOp) {
+            case ECompareOperation::Never:          return D3D12_COMPARISON_FUNC_NEVER;
+            case ECompareOperation::Less:           return D3D12_COMPARISON_FUNC_LESS;
+            case ECompareOperation::Equal:          return D3D12_COMPARISON_FUNC_EQUAL;
+            case ECompareOperation::LessOrEqual:    return D3D12_COMPARISON_FUNC_LESS_EQUAL;
+            case ECompareOperation::Greater:        return D3D12_COMPARISON_FUNC_GREATER;
+            case ECompareOperation::NotEqual:       return D3D12_COMPARISON_FUNC_NOT_EQUAL;
+            case ECompareOperation::GreaterOrEqual: return D3D12_COMPARISON_FUNC_GREATER_EQUAL;
+            case ECompareOperation::Always:         return D3D12_COMPARISON_FUNC_ALWAYS;
+            default:                                return D3D12_COMPARISON_FUNC_ALWAYS;
+        }
+    }
+
+    D3D12_STENCIL_OP ShiftToDX12StencilOp(EStencilOp op) {
+        switch (op) {
+            case EStencilOp::Keep:           return D3D12_STENCIL_OP_KEEP;
+            case EStencilOp::Zero:           return D3D12_STENCIL_OP_ZERO;
+            case EStencilOp::Replace:        return D3D12_STENCIL_OP_REPLACE;
+            case EStencilOp::IncrementClamp: return D3D12_STENCIL_OP_INCR_SAT;
+            case EStencilOp::DecrementClamp: return D3D12_STENCIL_OP_DECR_SAT;
+            case EStencilOp::Invert:         return D3D12_STENCIL_OP_INVERT;
+            case EStencilOp::IncrementWrap:  return D3D12_STENCIL_OP_INCR;
+            case EStencilOp::DecrementWrap:  return D3D12_STENCIL_OP_DECR;
+            default:                         return D3D12_STENCIL_OP_KEEP;
+        }
+    }
+
+    D3D12_SHADER_VISIBILITY ShiftToDX12BindingVisibility(EBindingVisibility visibility) {
+        switch (visibility) {
+            case EBindingVisibility::Vertex:                return D3D12_SHADER_VISIBILITY_VERTEX;
+            case EBindingVisibility::TesselationControl:    return D3D12_SHADER_VISIBILITY_HULL;
+            case EBindingVisibility::TesselationEvaluation: return D3D12_SHADER_VISIBILITY_DOMAIN;
+            case EBindingVisibility::Geometry:              return D3D12_SHADER_VISIBILITY_GEOMETRY;
+            case EBindingVisibility::Fragment:              return D3D12_SHADER_VISIBILITY_PIXEL;
+            //! Compute has no value of its own
+            default:                                        return D3D12_SHADER_VISIBILITY_ALL;
+        }
+    }
+
+    D3D12_DESCRIPTOR_RANGE_TYPE ShiftToDX12BindingType(EBindingType bindingType, bool writable) {
+        switch (bindingType) {
+            case EBindingType::Sampler:
+                return D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER;
+            case EBindingType::UniformBuffer:
+            case EBindingType::UniformBufferDynamic:
+                return D3D12_DESCRIPTOR_RANGE_TYPE_CBV;
+            case EBindingType::StorageImage:
+            case EBindingType::StorageTexelBuffer:
+                return D3D12_DESCRIPTOR_RANGE_TYPE_UAV;
+            case EBindingType::StorageBuffer:
+            case EBindingType::StorageBufferDynamic:
+                return writable ? D3D12_DESCRIPTOR_RANGE_TYPE_UAV : D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
+            //! CombinedImageSampler doesn't exist in D3D12,so this is only its image half
+            default:
+                return D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
+        }
+    }
+
+    D3D12_RASTERIZER_DESC ShiftToDX12RasterizerState(const PipelineDescriptor::RasterizerStateDesc& desc) {
+        D3D12_RASTERIZER_DESC raster{};
+        raster.FillMode = ShiftToDX12PolygonMode(desc.polygoneMode);
+        raster.CullMode = ShiftToDX12CullMode(desc.cullMode);
+        raster.FrontCounterClockwise = ShiftToDX12WindingOrder(desc.windingOrder);
+        //! Clip is the opposite of Vulkan's clamp
+        raster.DepthClipEnable = !desc.depthClampEnable;
+        if (desc.depthBias.enable) {
+            raster.DepthBias = static_cast<INT>(desc.depthBias.constantFactor);
+            raster.DepthBiasClamp = desc.depthBias.clamp;
+            raster.SlopeScaledDepthBias = desc.depthBias.slopeFactor;
+        }
+        return raster;
+    }
+
+    D3D12_BLEND_DESC ShiftToDX12ColorBlendConfig(const PipelineDescriptor::ColorBlendConfig& config) {
+        D3D12_BLEND_DESC blend{};
+        //! Allow blending on all RTs, default is false, can be enabled only of no logical op
+        blend.IndependentBlendEnable = config.attachments.size() > 1 && !config.logicalOpEnabled;
+
+        const size_t count = std::min<size_t>(config.attachments.size(), D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT);
+        for (size_t i = 0; i < count; ++i) {
+            const auto& att = config.attachments[i];
+            blend.RenderTarget[i] = D3D12_RENDER_TARGET_BLEND_DESC{
+                .BlendEnable = att.blendEnabled,
+                .LogicOpEnable = config.logicalOpEnabled,
+                .SrcBlend = ShiftToDX12BlendFactor(att.sourceColorBlendFactor),
+                .DestBlend = ShiftToDX12BlendFactor(att.destinationColorBlendFactor),
+                .BlendOp = ShiftToDX12BlendOperation(att.colorBlendOperation),
+                .SrcBlendAlpha = ShiftToDX12AlphaBlendFactor(att.sourceAlphaBlendFactor),
+                .DestBlendAlpha = ShiftToDX12AlphaBlendFactor(att.destinationAlphaBlendFactor),
+                .BlendOpAlpha = ShiftToDX12BlendOperation(att.alphaBlendOperation),
+                .LogicOp = ShiftToDX12LogicalOperation(config.logicalOperation),
+                .RenderTargetWriteMask = ShiftToDX12ColorWriteMask(att.colorWriteMask)
+            };
+        }
+        return blend;
+    }
+
+    D3D12_DEPTH_STENCIL_DESC ShiftToDX12DepthStencilConfig(const PipelineDescriptor::DepthStencilConfig& config) {
+        D3D12_DEPTH_STENCIL_DESC depthStencil{};
+        depthStencil.DepthEnable = config.depthTestEnabled;
+        depthStencil.DepthWriteMask = config.depthWriteEnabled ? D3D12_DEPTH_WRITE_MASK_ALL : D3D12_DEPTH_WRITE_MASK_ZERO;
+        depthStencil.DepthFunc = ShiftToDX12CompareOperation(config.depthFunction);
+        //! TODO [FEATURE] add support for stencil
+        depthStencil.StencilEnable = config.stencilTestEnabled;
+        return depthStencil;
+    }
 }

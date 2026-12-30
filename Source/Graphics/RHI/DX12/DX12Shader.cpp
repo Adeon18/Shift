@@ -3,11 +3,14 @@
 #include "../Common/NotImplemented.hpp"
 
 namespace Shift::DX12 {
-    Shader::Shader(const Device* device, std::span<uint8_t> bytecode, const ShaderDescriptor& desc) { SRHI_NOT_IMPLEMENTED(); }
+    Shader::Shader(const Device* device, std::span<uint8_t> bytecode, const ShaderDescriptor& desc): m_device{device}, m_descriptor{desc} {
+        Rebuild(bytecode);
+        //! TODO: [CONSPECT]: No Shader module == no debugf name
+    }
 
-    bool Shader::IsValid() const { SRHI_NOT_IMPLEMENTED(); }
-    EShaderType Shader::GetType() const { SRHI_NOT_IMPLEMENTED(); }
-    const ShaderDescriptor& Shader::GetDesc() const { SRHI_NOT_IMPLEMENTED(); }
+    void Shader::Rebuild(std::span<uint8_t> bytecode) {
+        m_bytecode.assign(bytecode.begin(), bytecode.end());
+    }
 
     Shader::~Shader() = default;
 } // Shift::DX12

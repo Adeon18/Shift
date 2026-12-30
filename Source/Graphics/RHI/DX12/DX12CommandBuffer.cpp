@@ -1,8 +1,10 @@
 #include "DX12CommandBuffer.hpp"
 
 #include <cassert>
+#include <array>
 
 #include "DX12Buffer.hpp"
+#include "DX12Pipeline.hpp"
 #include "DX12Semaphore.hpp"
 #include "DX12Texture.hpp"
 #include "../Common/NotImplemented.hpp"
@@ -43,6 +45,12 @@ namespace Shift::DX12 {
             SRHI_LOG(Error, "Failed to begin command buffer \"{}\"", m_name);
             return false;
         }
+
+        if (m_poolType != EPoolQueueType::Transfer) {
+            ID3D12DescriptorHeap* heaps[2] = {m_device->GetSRVHeap(), m_device->GetSamplerHeap()};
+            m_commandList->SetDescriptorHeaps(2, heaps);
+        }
+
         return true;
     }
     //! TODO: What the fuck do I do with this Vulkan shit now
@@ -209,7 +217,7 @@ namespace Shift::DX12 {
     }
 
     void CommandBuffer::CopyBufferToBuffer(const BufferOpDescriptor& srcBuf, const BufferOpDescriptor& dstBuf, uint32_t size) const {
-        SRHI_NOT_IMPLEMENTED();
+        m_commandList->CopyBufferRegion(dstBuf.buffer->DX_GetResource(), dstBuf.offset, srcBuf.buffer->DX_GetResource(), srcBuf.offset, size);
     }
     void CommandBuffer::FillBuffer(const BufferOpDescriptor& dstBuf, uint64_t size, uint32_t value) const { SRHI_NOT_IMPLEMENTED(); }
     void CommandBuffer::CopyBufferToTexture(const BufferOpDescriptor& srcBuf, const TextureCopyDescriptor& dstTex) const { SRHI_NOT_IMPLEMENTED(); }
@@ -268,18 +276,46 @@ namespace Shift::DX12 {
         m_commandList->Barrier(1, &group);
     }
 
-    void CommandBuffer::BindVertexBuffer(const Pipeline& pipeline, const BufferOpDescriptor& buffer, uint32_t bindIdx) const { SRHI_NOT_IMPLEMENTED(); }
-    void CommandBuffer::BindVertexBuffers(const Pipeline& pipeline, std::span<BufferOpDescriptor> buffers, uint32_t firstBind) const { SRHI_NOT_IMPLEMENTED(); }
+    void CommandBuffer::BindVertexBuffer(const Pipeline& pipeline, const BufferOpDescriptor& buffer, uint32_t bindIdx) const {
+        BufferOpDescriptor buff = buffer;
+        BindVertexBuffers(pipeline, {&buff, 1}, bindIdx);
+    }
+    void CommandBuffer::BindVertexBuffers(const Pipeline& pipeline, std::span<BufferOpDescriptor> buffers, uint32_t firstBind) const {
+        assert(buffers.size() <= D3D12_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT);
+        const auto& bindings = pipeline.GetDescriptor().vertexConfig.vertexBindings;
+        std::array<D3D12_VERTEX_BUFFER_VIEW, D3D12_IA_VERTEX_INPUT_RESOURCE_SLOT_COUNT> views;
+
+        for (uint32_t i = 0; i < buffers.size(); ++i) {
+            //! No errror check as it is already done when creating the pipeline, binding either exists, or the application would crash at pipeline creation
+            const auto binding = std::ranges::find(bindings, firstBind + i, &PipelineDescriptor::VertexConfig::VertexBindingDesc::binding);
+            const auto& [buffer, offset] = buffers[i];
+            views[i] = {
+                .BufferLocation = buffer->DX_GetResource()->GetGPUVirtualAddress() + offset,
+                .SizeInBytes = static_cast<UINT>(buffer->GetSize() - offset),
+                .StrideInBytes = binding->stride
+            };
+        }
+        m_commandList->IASetVertexBuffers(firstBind, static_cast<UINT>(buffers.size()), views.data());
+    }
+
     void CommandBuffer::BindIndexBuffer(const BufferOpDescriptor& buffer, EIndexSize indexSize) const { SRHI_NOT_IMPLEMENTED(); }
-    void CommandBuffer::BindGraphicsPipeline(const Pipeline& pipeline) const { SRHI_NOT_IMPLEMENTED(); }
+    void CommandBuffer::BindGraphicsPipeline(const Pipeline& pipeline) const {
+        m_commandList->IASetPrimitiveTopology(Util::ShiftToDX12PrimitiveTopology(pipeline.m_descriptor.topology));
+        m_commandList->SetGraphicsRootSignature(pipeline.m_rootSignature.Get());
+        m_commandList->SetPipelineState(pipeline.m_pso.Get());
+    }
     void CommandBuffer::SetPushConstants(const Pipeline& pipeline, const void* data, uint32_t size, uint32_t offset) const { SRHI_NOT_IMPLEMENTED(); }
     void CommandBuffer::BindResourceSet(const Pipeline& pipeline, uint32_t setIdx, const ResourceSet& set) const { SRHI_NOT_IMPLEMENTED(); }
 
     void CommandBuffer::BindComputePipeline(const Pipeline& pipeline) const { SRHI_NOT_IMPLEMENTED(); }
     void CommandBuffer::Dispatch(const DispatchConfig& dispatchConf) const { SRHI_NOT_IMPLEMENTED(); }
 
-    void CommandBuffer::DrawIndexed(const DrawIndexedConfig& drawConf) const { SRHI_NOT_IMPLEMENTED(); }
-    void CommandBuffer::Draw(const DrawConfig& drawConf) const { SRHI_NOT_IMPLEMENTED(); }
+    void CommandBuffer::DrawIndexed(const DrawIndexedConfig& drawConf) const {
+        m_commandList->DrawIndexedInstanced(drawConf.indexCount, drawConf.instanceCount, drawConf.firstIndex, drawConf.vertexOffset, drawConf.instanceCount);
+    }
+    void CommandBuffer::Draw(const DrawConfig& drawConf) const {
+        m_commandList->DrawInstanced(drawConf.vertexCount, drawConf.instanceCount, drawConf.firstVertex, drawConf.firstInstance);
+    }
 
     void CommandBuffer::GenerateMips(Texture& texture, EResourceLayout finalLayout, EPipelineStageFlags finalStage, EFilterMode filter) { SRHI_NOT_IMPLEMENTED(); }
 

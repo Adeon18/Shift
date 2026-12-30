@@ -6,7 +6,7 @@ struct PushConstants
     float _pad;
 };
 
-[[vk::push_constant]] PushConstants pc;
+[[vk::push_constant]] PushConstants pc : register(b999);
 
 static const float2 POSITIONS[3] = { float2(-0.5, -0.4), float2(0.5, -0.4), float2(0.0, 0.5) };
 

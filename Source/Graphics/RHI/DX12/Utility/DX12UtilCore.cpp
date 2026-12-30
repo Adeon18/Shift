@@ -3,6 +3,7 @@
 //
 
 #include "DX12UtilCore.hpp"
+#include "../../Common/Log.hpp"
 
 namespace Shift::DX12::Util {
     ComPtr<IDXGIAdapter3> GetHardwareAdapter(IDXGIFactory6* pFactory) {
@@ -36,5 +37,10 @@ namespace Shift::DX12::Util {
         return wide;
     }
 
+    void SetDX12ObjectName(ID3D12Object* p, std::string_view name) {
+        if (FAILED(p->SetName(DXStrToWide(name).c_str()))) {
+            SRHI_LOG(Error, "Failed to set ID3D12Object name: {}", name);
+        }
+    }
 
 } // Shift::DX12::Util

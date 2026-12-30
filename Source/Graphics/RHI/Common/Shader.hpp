@@ -44,6 +44,7 @@ namespace Shift {
     };
 
     struct ShaderStageDesc {
+        //! TODO: [CLEANUP] Type duplication? Type is already in shader
         EShaderType type;
         Shader* handle;
     };
@@ -52,11 +53,12 @@ namespace Shift {
     concept IShader =
         std::constructible_from<Shader, const Device* , std::span<uint8_t> /*data*/, const ShaderDescriptor&> &&
         !std::is_trivially_destructible_v<Shader> &&
-    requires (Shader InputShader, EShaderType type) {
+    requires (Shader InputShader, EShaderType type, std::span<uint8_t> bytecode) {
         //! Path and entry name string
         { InputShader.IsValid() } -> std::same_as<bool>;
         { CONCEPT_CONST_VAR(Shader, InputShader).GetType() } -> std::same_as<EShaderType>;
         { CONCEPT_CONST_VAR(Shader, InputShader).GetDesc() } -> std::same_as<const ShaderDescriptor&>;
+        { InputShader.Rebuild(bytecode) } -> std::same_as<void>;
     };
 } // Shift
 

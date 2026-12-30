@@ -14,7 +14,7 @@ namespace Shift::DX12::Util {
 
     std::wstring DXStrToWide(std::string_view text);
 
-
+    void SetDX12ObjectName(ID3D12Object* p, std::string_view name);
 }
 
 #endif //SHIFT_DX12UTILCORE_HPP

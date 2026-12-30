@@ -1,6 +1,8 @@
 #ifndef SHIFT_DX12DEVICE_HPP
 #define SHIFT_DX12DEVICE_HPP
 
+#include <span>
+
 #include "DX12Include.hpp"
 #include "Assistants/DX12DescriptorHeap.hpp"
 #include "../Common/Memory.hpp"
@@ -21,6 +23,9 @@ namespace Shift::DX12 {
         //! I use the CreateCommandList1 as it is cleaner
         ComPtr<ID3D12GraphicsCommandList7> CreateCommandList(D3D12_COMMAND_LIST_TYPE type, D3D12_COMMAND_LIST_FLAGS flags) const;
         ComPtr<ID3D12Fence> CreateFence(uint32_t initValue, D3D12_FENCE_FLAGS flags) const;
+        ComPtr<ID3D12RootSignature> CreateRootSignature(const D3D12_VERSIONED_ROOT_SIGNATURE_DESC& desc) const;
+        ComPtr<ID3D12PipelineState> CreateGraphicsPipelineState(const D3D12_GRAPHICS_PIPELINE_STATE_DESC& desc) const;
+        ComPtr<ID3D12PipelineState> CreateComputePipelineState(const D3D12_COMPUTE_PIPELINE_STATE_DESC& desc) const;
 
         [[nodiscard]] const RHICapabilities& GetCapabilities() const {return m_caps;}
         [[nodiscard]] uint32_t GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE type) const { return m_device->GetDescriptorHandleIncrementSize(type); }
@@ -30,11 +35,14 @@ namespace Shift::DX12 {
         D3D12_CPU_DESCRIPTOR_HANDLE CreateDepthStencilView(ID3D12Resource* pResource, D3D12_DEPTH_STENCIL_VIEW_DESC* pDesc) const;
         D3D12_CPU_DESCRIPTOR_HANDLE CreateSampler(D3D12_SAMPLER_DESC* pDesc) const;
 
+        [[nodiscard]] ID3D12DescriptorHeap* GetSRVHeap() const { return m_cbvHeap.m_heap.Get(); }
+        [[nodiscard]] ID3D12DescriptorHeap* GetSamplerHeap() const { return m_samplerHeap.m_heap.Get(); }
 
         void FreeRenderTargetView(D3D12_CPU_DESCRIPTOR_HANDLE handle) const;
         void FreeShaderResourceView(D3D12_CPU_DESCRIPTOR_HANDLE handle) const;
         void FreeDepthStencilView(D3D12_CPU_DESCRIPTOR_HANDLE handle) const;
         void FreeSampler(D3D12_CPU_DESCRIPTOR_HANDLE handle) const;
+
 
         [[nodiscard]] ID3D12CommandQueue* GetGraphicsQueue() const { return m_graphicsQueue.Get(); }
         [[nodiscard]] ID3D12CommandQueue* GetCopyQueue() const { return m_copyQueue.Get(); }

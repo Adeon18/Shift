@@ -15,6 +15,7 @@ namespace Shift {
         static constexpr uint32_t MAX_RTV_DESCRIPTORS = 256;
         static constexpr uint32_t MAX_DSV_DESCRIPTORS = 64;
         class DX12DescriptorHeap {
+            friend Device;
         public:
             DX12DescriptorHeap()=default;
             DX12DescriptorHeap(const Device* device, D3D12_DESCRIPTOR_HEAP_TYPE type, uint32_t numDescriptors);

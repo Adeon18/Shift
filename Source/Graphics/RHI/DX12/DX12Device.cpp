@@ -169,6 +169,40 @@ namespace Shift::DX12 {
         return fence;
     }
 
+    ComPtr<ID3D12RootSignature> Device::CreateRootSignature(const D3D12_VERSIONED_ROOT_SIGNATURE_DESC &desc) const {
+        ComPtr<ID3DBlob> blob, error;
+        if (FAILED(D3D12SerializeVersionedRootSignature(&desc, &blob, &error))) {
+            SRHI_LOG(Error, "Failed to serialize versioned root signature {}!", error ? static_cast<const char*>(error->GetBufferPointer()) : "no error message");
+            return {};
+        }
+        ComPtr<ID3D12RootSignature> sig;
+        if (FAILED(m_device->CreateRootSignature(0, blob->GetBufferPointer(), blob->GetBufferSize(), IID_PPV_ARGS(&sig)))) {
+            SRHI_LOG(Error, "Failed to create root signature!");
+            return {};
+        }
+        return sig;
+    }
+
+    ComPtr<ID3D12PipelineState> Device::CreateGraphicsPipelineState(const D3D12_GRAPHICS_PIPELINE_STATE_DESC &desc) const {
+        ComPtr<ID3D12PipelineState> pso;
+        if (FAILED(m_device->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&pso)))) {
+            SRHI_LOG(Error, "Failed to create graphics pso!");
+            return {};
+        }
+        return pso;
+    }
+
+    ComPtr<ID3D12PipelineState> Device::CreateComputePipelineState(const D3D12_COMPUTE_PIPELINE_STATE_DESC &desc) const {
+        ComPtr<ID3D12PipelineState> pso;
+        //! TODO: Code reuse
+        if (FAILED(m_device->CreateComputePipelineState(&desc, IID_PPV_ARGS(&pso)))) {
+            SRHI_LOG(Error, "Failed to create graphics pso!");
+            return {};
+        }
+        return pso;
+    }
+
+
     D3D12_CPU_DESCRIPTOR_HANDLE Device::CreateRenderTargetView(ID3D12Resource *pResource, D3D12_RENDER_TARGET_VIEW_DESC *pDesc) const {
         D3D12_CPU_DESCRIPTOR_HANDLE handle = m_rtvHeap.GetNextCPUDescriptorHandle();
         m_device->CreateRenderTargetView(pResource, pDesc, handle);

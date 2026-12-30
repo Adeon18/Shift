@@ -272,7 +272,7 @@ namespace Shift {
             ECompareOperation depthFunction = ECompareOperation::Never;
 
             // TODO: Add support for stencil and depth bounds 🥺
-            //bool stencilTestEnabled = false;
+            bool stencilTestEnabled = false;
         } depthStencilConfig;
 
         //! These "virtual" layouts will get picked up at pipeline creation by a

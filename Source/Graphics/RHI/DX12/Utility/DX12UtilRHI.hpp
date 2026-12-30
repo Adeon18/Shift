@@ -64,7 +64,42 @@ namespace Shift::DX12::Util {
     D3D12_DEPTH_STENCIL_VIEW_DESC MakeDSVDesc(const TextureDescriptor& desc, uint32_t mip = 0, uint32_t firstLayer = 0, uint32_t layerCount = 1);
 
 
+    //! Pipeline state
+    DXGI_FORMAT ShiftToDX12VertexFormat(EVertexAttributeFormat format);
+    D3D12_INPUT_CLASSIFICATION ShiftToDX12VertexInputRate(EVertexInputRate rate);
 
+    //! The PSO takes only the type, the exact topology is set on the command list
+    D3D12_PRIMITIVE_TOPOLOGY_TYPE ShiftToDX12PrimitiveTopologyType(EPrimitiveTopology topology);
+    D3D12_PRIMITIVE_TOPOLOGY ShiftToDX12PrimitiveTopology(EPrimitiveTopology topology);
+
+    D3D12_FILL_MODE ShiftToDX12PolygonMode(EPolygonMode mode);
+    D3D12_CULL_MODE ShiftToDX12CullMode(ECullMode mode);
+    //! For FrontCounterClockwise
+    BOOL ShiftToDX12WindingOrder(EWindingOrder order);
+
+    UINT8 ShiftToDX12ColorWriteMask(EColorWriteMask mask);
+    D3D12_BLEND ShiftToDX12BlendFactor(EBlendFactor factor);
+    //! SrcBlendAlpha/DestBlendAlpha reject the _COLOR factors, Vulkan reads them as alpha there
+    D3D12_BLEND ShiftToDX12AlphaBlendFactor(EBlendFactor factor);
+    D3D12_BLEND_OP ShiftToDX12BlendOperation(EBlendOperation operation);
+    D3D12_LOGIC_OP ShiftToDX12LogicalOperation(PipelineDescriptor::ColorBlendConfig::ELogicalOperation operation);
+
+    D3D12_COMPARISON_FUNC ShiftToDX12CompareOperation(ECompareOperation compareOp);
+    D3D12_STENCIL_OP ShiftToDX12StencilOp(EStencilOp op);
+
+
+    //! Root signature
+    //! D3D12 takes one stage or ALL, so any combination becomes ALL
+    D3D12_SHADER_VISIBILITY ShiftToDX12BindingVisibility(EBindingVisibility visibility);
+    //! A read-only storage buffer is an SRV, a writable one a UAV
+    D3D12_DESCRIPTOR_RANGE_TYPE ShiftToDX12BindingType(EBindingType bindingType, bool writable);
+
+    //! Pipeline
+    D3D12_RASTERIZER_DESC ShiftToDX12RasterizerState(const PipelineDescriptor::RasterizerStateDesc& desc);
+
+    D3D12_BLEND_DESC ShiftToDX12ColorBlendConfig(const PipelineDescriptor::ColorBlendConfig& config);
+
+    D3D12_DEPTH_STENCIL_DESC ShiftToDX12DepthStencilConfig(const PipelineDescriptor::DepthStencilConfig& config);
 }
 
 #endif //SHIFT_DX12UTILRHI_HPP

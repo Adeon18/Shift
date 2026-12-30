@@ -17,8 +17,9 @@ namespace Shift {
     }
 
     template<>
-    inline Pipeline* RenderHardwareInterface<RHI::DX12>::HandleCreator::CreatePipeline(const PipelineDescriptor& desc,
-        const std::vector<ShaderStageDesc>& shaders) { SRHI_NOT_IMPLEMENTED(); }
+    inline Pipeline* RenderHardwareInterface<RHI::DX12>::HandleCreator::CreatePipeline(const PipelineDescriptor& desc, const std::vector<ShaderStageDesc>& shaders) {
+        return new Pipeline{m_backend->m_local.device.get(), desc, shaders};
+    }
 
     template<>
     inline ResourceSet* RenderHardwareInterface<RHI::DX12>::HandleCreator::CreateResourceSet(const PipelineLayoutDescriptor& desc) { SRHI_NOT_IMPLEMENTED(); }
